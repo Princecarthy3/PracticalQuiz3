@@ -12,7 +12,7 @@
             margin: 0;
             padding: 0;
             overflow: hidden;
-            background-color: #01020a;
+            background-color: #020514;
         }
     </style>
 
@@ -41,6 +41,68 @@
                 var x = this.data.radius * Math.cos(this.angle);
                 var y = this.data.radius * Math.sin(this.angle);
                 this.el.object3D.position.set(x, y, 0);
+            }
+        });
+
+        /**
+         * Custom A-Frame Component: 'billboard'
+         * Keeps labels always upright and facing the active camera,
+         * ensuring perfect visibility from any camera distance or angle.
+         */
+        AFRAME.registerComponent('billboard', {
+            tick: function () {
+                var camera = this.el.sceneEl.camera;
+                if (!camera) return;
+                this.el.object3D.quaternion.copy(camera.quaternion);
+            }
+        });
+
+        /**
+         * Custom A-Frame Component: 'starfield'
+         * Generates thousands of crisp, sharp, non-blurry 3D point stars across deep space.
+         * Eliminates texture stretching, blurriness, and compression artifacts.
+         */
+        AFRAME.registerComponent('starfield', {
+            schema: {
+                count: {type: 'int', default: 3500},
+                radius: {type: 'number', default: 350}
+            },
+            init: function () {
+                var geom = new THREE.BufferGeometry();
+                var positions = new Float32Array(this.data.count * 3);
+                var colors = new Float32Array(this.data.count * 3);
+
+                for (var i = 0; i < this.data.count; i++) {
+                    var u = Math.random();
+                    var v = Math.random();
+                    var theta = u * 2.0 * Math.PI;
+                    var phi = Math.acos(2.0 * v - 1.0);
+                    var r = this.data.radius + (Math.random() - 0.5) * 80;
+
+                    positions[i * 3]     = r * Math.sin(phi) * Math.cos(theta);
+                    positions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+                    positions[i * 3 + 2] = r * Math.cos(phi);
+
+                    // Varied star brightness & natural stellar colors (white, soft blue, warm)
+                    var b = 0.65 + Math.random() * 0.35;
+                    colors[i * 3]     = b;
+                    colors[i * 3 + 1] = b * (0.92 + Math.random() * 0.08);
+                    colors[i * 3 + 2] = b * (0.95 + Math.random() * 0.05);
+                }
+
+                geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+                geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+                var mat = new THREE.PointsMaterial({
+                    size: 1.3,
+                    vertexColors: true,
+                    transparent: true,
+                    opacity: 0.95,
+                    sizeAttenuation: true
+                });
+
+                var points = new THREE.Points(geom, mat);
+                this.el.setObject3D('starfield', points);
             }
         });
 
@@ -90,7 +152,7 @@
 <body>
 
     <!-- A-FRAME 3D SCENE -->
-    <a-scene background="color: #01020a">
+    <a-scene background="color: #030718">
 
         <!-- ======================================================== -->
         <!-- ASSET MANAGEMENT SYSTEM (<a-assets>)                     -->
@@ -108,26 +170,30 @@
             <img id="tex-saturn-ring" src="texture/2k_saturn_ring_alpha.png">
             <img id="tex-uranus" src="texture/2k_uranus.jpg">
             <img id="tex-neptune" src="texture/2k_neptune.jpg">
-            <img id="tex-stars" src="texture/2k_stars_milky_way.jpg">
+            <img id="tex-stars" src="texture/2k_stars.jpg">
+            <img id="tex-milkyway" src="texture/2k_stars_milky_way.jpg">
         </a-assets>
 
-        <!-- 360-degree Space Starfield Sky -->
-        <a-sky src="#tex-stars" rotation="0 -90 0"></a-sky>
+        <!-- Deep Cosmic Space Sky Background (Non-blurry, rich navy-dark tone matching Fig 1) -->
+        <a-sky color="#030718"></a-sky>
+
+        <!-- Sharp 3D Pinpoint Starfield (Crystal-clear, non-blurry stars) -->
+        <a-entity id="starfield" starfield="count: 4000; radius: 360"></a-entity>
 
         <!-- ======================================================== -->
         <!-- LIGHTING                                                 -->
         <!-- ======================================================== -->
         <!-- Radiant Sunlight emitting outward from Sun origin -->
-        <a-light type="point" position="0 0 0" intensity="2.3" color="#fff8e7" distance="180" decay="1"></a-light>
-        <!-- Soft ambient space fill light for planet visibility -->
+        <a-light type="point" position="0 0 0" intensity="2.3" color="#fff8e7" distance="200" decay="1"></a-light>
+        <!-- Ambient space fill light for planet side visibility -->
         <a-light type="ambient" intensity="0.45" color="#5a7090"></a-light>
 
         <!-- ======================================================== -->
         <!-- FREE CAMERA                                              -->
-        <!-- Standard A-Frame camera with free look & flight controls -->
-        <!-- Initial position (18, 2, 44) perfectly frames Figure 1   -->
+        <!-- FOV 52 eliminates wide-angle distortion so orbits stay   -->
+        <!-- perfectly circular. Standard look and free flight WASD.  -->
         <!-- ======================================================== -->
-        <a-camera position="18 2 44" look-controls wasd-controls="fly: true; acceleration: 45"></a-camera>
+        <a-camera position="18 2 48" fov="52" look-controls wasd-controls="fly: true; acceleration: 45"></a-camera>
 
         <!-- ======================================================== -->
         <!-- 1. THE SUN                                               -->
@@ -145,42 +211,42 @@
             <a-sphere radius="4.8" material="color: #ffaa00; opacity: 0.14; transparent: true; shader: flat; side: back"></a-sphere>
 
             <!-- Label: SUN (centered below Sun as in Figure 1) -->
-            <a-entity position="0 -5.3 0" class="planet-label">
-                <a-text value="SUN" align="center" color="#ffffff" scale="2.4 2.4 2.4" font="kelsonsans" side="double"></a-text>
+            <a-entity position="0 -5.5 0" class="planet-label" billboard>
+                <a-text value="SUN" align="center" color="#ffffff" scale="4.5 4.5 4.5" font="kelsonsans" side="double"></a-text>
             </a-entity>
         </a-entity>
 
 
         <!-- ======================================================== -->
-        <!-- CONCENTRIC ORBIT TRACKS (WHITE LINES)                    -->
-        <!-- Concentric circles centered at Sun origin (0, 0, 0)      -->
+        <!-- CONCENTRIC CIRCULAR ORBIT TRACKS (SMOOTH 256-SEGMENT)    -->
+        <!-- Perfectly circular concentric rings centered at Sun      -->
         <!-- ======================================================== -->
-        <a-torus class="orbit-track" radius="7" radius-tubular="0.02" arc="360"
-                 material="color: #ffffff; opacity: 0.26; transparent: true; shader: flat"></a-torus>
+        <a-torus class="orbit-track" radius="7" radius-tubular="0.035" segments-tubular="256" arc="360"
+                 material="color: #ffffff; opacity: 0.35; transparent: true; shader: flat"></a-torus>
 
-        <a-torus class="orbit-track" radius="10" radius-tubular="0.02" arc="360"
-                 material="color: #ffffff; opacity: 0.26; transparent: true; shader: flat"></a-torus>
+        <a-torus class="orbit-track" radius="10" radius-tubular="0.035" segments-tubular="256" arc="360"
+                 material="color: #ffffff; opacity: 0.35; transparent: true; shader: flat"></a-torus>
 
-        <a-torus class="orbit-track" radius="13" radius-tubular="0.02" arc="360"
-                 material="color: #ffffff; opacity: 0.26; transparent: true; shader: flat"></a-torus>
+        <a-torus class="orbit-track" radius="13" radius-tubular="0.035" segments-tubular="256" arc="360"
+                 material="color: #ffffff; opacity: 0.35; transparent: true; shader: flat"></a-torus>
 
-        <a-torus class="orbit-track" radius="16.5" radius-tubular="0.02" arc="360"
-                 material="color: #ffffff; opacity: 0.26; transparent: true; shader: flat"></a-torus>
+        <a-torus class="orbit-track" radius="16.5" radius-tubular="0.035" segments-tubular="256" arc="360"
+                 material="color: #ffffff; opacity: 0.35; transparent: true; shader: flat"></a-torus>
 
-        <a-torus class="orbit-track" radius="21" radius-tubular="0.02" arc="360"
-                 material="color: #ffffff; opacity: 0.26; transparent: true; shader: flat"></a-torus>
+        <a-torus class="orbit-track" radius="21" radius-tubular="0.035" segments-tubular="256" arc="360"
+                 material="color: #ffffff; opacity: 0.35; transparent: true; shader: flat"></a-torus>
 
-        <a-torus class="orbit-track" radius="26" radius-tubular="0.02" arc="360"
-                 material="color: #ffffff; opacity: 0.26; transparent: true; shader: flat"></a-torus>
+        <a-torus class="orbit-track" radius="26" radius-tubular="0.035" segments-tubular="256" arc="360"
+                 material="color: #ffffff; opacity: 0.35; transparent: true; shader: flat"></a-torus>
 
-        <a-torus class="orbit-track" radius="30.5" radius-tubular="0.02" arc="360"
-                 material="color: #ffffff; opacity: 0.26; transparent: true; shader: flat"></a-torus>
+        <a-torus class="orbit-track" radius="30.5" radius-tubular="0.035" segments-tubular="256" arc="360"
+                 material="color: #ffffff; opacity: 0.35; transparent: true; shader: flat"></a-torus>
 
-        <a-torus class="orbit-track" radius="36" radius-tubular="0.02" arc="360"
-                 material="color: #ffffff; opacity: 0.26; transparent: true; shader: flat"></a-torus>
+        <a-torus class="orbit-track" radius="36" radius-tubular="0.035" segments-tubular="256" arc="360"
+                 material="color: #ffffff; opacity: 0.35; transparent: true; shader: flat"></a-torus>
 
-        <a-torus class="orbit-track" radius="40.5" radius-tubular="0.02" arc="360"
-                 material="color: #ffffff; opacity: 0.26; transparent: true; shader: flat"></a-torus>
+        <a-torus class="orbit-track" radius="40.5" radius-tubular="0.035" segments-tubular="256" arc="360"
+                 material="color: #ffffff; opacity: 0.35; transparent: true; shader: flat"></a-torus>
 
 
         <!-- ======================================================== -->
@@ -204,9 +270,9 @@
                       material="src: #tex-mercury; roughness: 0.8"
                       animation="property: rotation; to: 0 360 0; loop: true; dur: 4000; easing: linear">
             </a-sphere>
-            <!-- Label below Mercury -->
-            <a-entity position="0 -0.85 0" class="planet-label">
-                <a-text value="MERCURY" align="center" color="#ffffff" scale="1.1 1.1 1.1" font="kelsonsans" side="double"></a-text>
+            <!-- Visible Label below Mercury (billboarded) -->
+            <a-entity position="0 -1.1 0" class="planet-label" billboard>
+                <a-text value="MERCURY" align="center" color="#ffffff" scale="2.5 2.5 2.5" font="kelsonsans" side="double"></a-text>
             </a-entity>
         </a-entity>
 
@@ -217,9 +283,9 @@
                       material="src: #tex-venus; roughness: 0.7"
                       animation="property: rotation; to: 0 360 0; loop: true; dur: 6000; easing: linear">
             </a-sphere>
-            <!-- Label above Venus -->
-            <a-entity position="0 1.25 0" class="planet-label">
-                <a-text value="VENUS" align="center" color="#ffffff" scale="1.2 1.2 1.2" font="kelsonsans" side="double"></a-text>
+            <!-- Visible Label above Venus (billboarded) -->
+            <a-entity position="0 1.5 0" class="planet-label" billboard>
+                <a-text value="VENUS" align="center" color="#ffffff" scale="2.7 2.7 2.7" font="kelsonsans" side="double"></a-text>
             </a-entity>
         </a-entity>
 
@@ -230,24 +296,24 @@
                       material="src: #tex-earth; roughness: 0.6"
                       animation="property: rotation; to: 0 360 0; loop: true; dur: 5000; easing: linear">
             </a-sphere>
-            <!-- Label below Earth -->
-            <a-entity position="0 -1.35 0" class="planet-label">
-                <a-text value="EARTH" align="center" color="#ffffff" scale="1.25 1.25 1.25" font="kelsonsans" side="double"></a-text>
+            <!-- Visible Label below Earth (billboarded) -->
+            <a-entity position="0 -1.7 0" class="planet-label" billboard>
+                <a-text value="EARTH" align="center" color="#ffffff" scale="3.0 3.0 3.0" font="kelsonsans" side="double"></a-text>
             </a-entity>
 
             <!-- MOON: Revolving around Earth -->
             <!-- Moon Orbit Track -->
-            <a-torus radius="1.7" radius-tubular="0.01" arc="360"
-                     material="color: #ffffff; opacity: 0.22; transparent: true; shader: flat"></a-torus>
+            <a-torus radius="1.8" radius-tubular="0.015" segments-tubular="128" arc="360"
+                     material="color: #ffffff; opacity: 0.3; transparent: true; shader: flat"></a-torus>
             <!-- Moon Revolving Entity -->
-            <a-entity id="moon" revolve="radius: 1.7; speed: 1.1; startAngle: 50">
+            <a-entity id="moon" revolve="radius: 1.8; speed: 1.1; startAngle: 50">
                 <a-sphere radius="0.26"
                           material="src: #tex-moon; roughness: 0.9"
                           animation="property: rotation; to: 0 360 0; loop: true; dur: 3500; easing: linear">
                 </a-sphere>
-                <!-- Label above Moon -->
-                <a-entity position="0 0.5 0" class="planet-label">
-                    <a-text value="MOON" align="center" color="#ffffff" scale="0.9 0.9 0.9" font="kelsonsans" side="double"></a-text>
+                <!-- Visible Label above Moon (billboarded) -->
+                <a-entity position="0 0.7 0" class="planet-label" billboard>
+                    <a-text value="MOON" align="center" color="#ffffff" scale="1.8 1.8 1.8" font="kelsonsans" side="double"></a-text>
                 </a-entity>
             </a-entity>
         </a-entity>
@@ -259,9 +325,9 @@
                       material="src: #tex-mars; roughness: 0.75"
                       animation="property: rotation; to: 0 360 0; loop: true; dur: 5200; easing: linear">
             </a-sphere>
-            <!-- Label below Mars -->
-            <a-entity position="0 -1.05 0" class="planet-label">
-                <a-text value="MARS" align="center" color="#ffffff" scale="1.15 1.15 1.15" font="kelsonsans" side="double"></a-text>
+            <!-- Visible Label below Mars (billboarded) -->
+            <a-entity position="0 -1.35 0" class="planet-label" billboard>
+                <a-text value="MARS" align="center" color="#ffffff" scale="2.6 2.6 2.6" font="kelsonsans" side="double"></a-text>
             </a-entity>
         </a-entity>
 
@@ -272,9 +338,9 @@
                       material="src: #tex-jupiter; roughness: 0.65"
                       animation="property: rotation; to: 0 360 0; loop: true; dur: 4200; easing: linear">
             </a-sphere>
-            <!-- Label below Jupiter -->
-            <a-entity position="0 -2.55 0" class="planet-label">
-                <a-text value="JUPITER" align="center" color="#ffffff" scale="1.5 1.5 1.5" font="kelsonsans" side="double"></a-text>
+            <!-- Visible Label below Jupiter (billboarded) -->
+            <a-entity position="0 -3.0 0" class="planet-label" billboard>
+                <a-text value="JUPITER" align="center" color="#ffffff" scale="3.8 3.8 3.8" font="kelsonsans" side="double"></a-text>
             </a-entity>
         </a-entity>
 
@@ -289,9 +355,9 @@
             <a-entity saturn-ring="innerRadius: 2.0; outerRadius: 3.5; segments: 72"
                       rotation="68 25 0">
             </a-entity>
-            <!-- Label below Saturn -->
-            <a-entity position="0 -2.25 0" class="planet-label">
-                <a-text value="SATURN" align="center" color="#ffffff" scale="1.4 1.4 1.4" font="kelsonsans" side="double"></a-text>
+            <!-- Visible Label below Saturn (billboarded) -->
+            <a-entity position="0 -2.8 0" class="planet-label" billboard>
+                <a-text value="SATURN" align="center" color="#ffffff" scale="3.6 3.6 3.6" font="kelsonsans" side="double"></a-text>
             </a-entity>
         </a-entity>
 
@@ -302,9 +368,9 @@
                       material="src: #tex-uranus; roughness: 0.6"
                       animation="property: rotation; to: 0 360 0; loop: true; dur: 6500; easing: linear">
             </a-sphere>
-            <!-- Label below Uranus -->
-            <a-entity position="0 -1.6 0" class="planet-label">
-                <a-text value="URANUS" align="center" color="#ffffff" scale="1.3 1.3 1.3" font="kelsonsans" side="double"></a-text>
+            <!-- Visible Label below Uranus (billboarded) -->
+            <a-entity position="0 -2.1 0" class="planet-label" billboard>
+                <a-text value="URANUS" align="center" color="#ffffff" scale="3.2 3.2 3.2" font="kelsonsans" side="double"></a-text>
             </a-entity>
         </a-entity>
 
@@ -315,9 +381,9 @@
                       material="src: #tex-neptune; roughness: 0.6"
                       animation="property: rotation; to: 0 360 0; loop: true; dur: 6800; easing: linear">
             </a-sphere>
-            <!-- Label above Neptune -->
-            <a-entity position="0 1.6 0" class="planet-label">
-                <a-text value="NEPTUNE" align="center" color="#ffffff" scale="1.3 1.3 1.3" font="kelsonsans" side="double"></a-text>
+            <!-- Visible Label above Neptune (billboarded) -->
+            <a-entity position="0 2.1 0" class="planet-label" billboard>
+                <a-text value="NEPTUNE" align="center" color="#ffffff" scale="3.2 3.2 3.2" font="kelsonsans" side="double"></a-text>
             </a-entity>
         </a-entity>
 
@@ -328,9 +394,9 @@
                       material="src: #tex-mercury; color: #d8c2a7; roughness: 0.85"
                       animation="property: rotation; to: 0 360 0; loop: true; dur: 8000; easing: linear">
             </a-sphere>
-            <!-- Label above Pluto -->
-            <a-entity position="0 0.8 0" class="planet-label">
-                <a-text value="PLUTO" align="center" color="#ffffff" scale="1.1 1.1 1.1" font="kelsonsans" side="double"></a-text>
+            <!-- Visible Label above Pluto (billboarded) -->
+            <a-entity position="0 1.1 0" class="planet-label" billboard>
+                <a-text value="PLUTO" align="center" color="#ffffff" scale="2.5 2.5 2.5" font="kelsonsans" side="double"></a-text>
             </a-entity>
         </a-entity>
 
