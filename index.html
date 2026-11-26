@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Solar System Simulation - Semester Project Practical</title>
+    <!-- Local A-Frame library from script folder -->
+    <script src="script/aframe.min.js"></script>
+
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #01020a;
+        }
+    </style>
+
+    <script>
+        /**
+         * Custom A-Frame Component: 'revolve'
+         * Smoothly revolves an entity in a circular orbit around (0, 0, 0) in the X-Y plane.
+         * Sets initial position precisely matching Figure 1 at t=0, and increments angle by speed.
+         */
+        AFRAME.registerComponent('revolve', {
+            schema: {
+                radius: {type: 'number', default: 10},
+                speed: {type: 'number', default: 0.1}, // radians per second
+                startAngle: {type: 'number', default: 0} // in degrees
+            },
+            init: function () {
+                this.angle = THREE.MathUtils.degToRad(this.data.startAngle);
+                var x = this.data.radius * Math.cos(this.angle);
+                var y = this.data.radius * Math.sin(this.angle);
+                this.el.object3D.position.set(x, y, 0);
+            },
+            tick: function (time, delta) {
+                if (!delta) return;
+                var dt = delta / 1000;
+                this.angle += this.data.speed * dt;
+                var x = this.data.radius * Math.cos(this.angle);
+                var y = this.data.radius * Math.sin(this.angle);
+                this.el.object3D.position.set(x, y, 0);
+            }
+        });
+
+        /**
+         * Custom A-Frame Component: 'saturn-ring'
+         * Custom-builds Saturn's ring geometry with radial UV coordinates,
+         * perfectly mapping 2k_saturn_ring_alpha.png circularly around Saturn.
+         */
+        AFRAME.registerComponent('saturn-ring', {
+            schema: {
+                innerRadius: {type: 'number', default: 2.1},
+                outerRadius: {type: 'number', default: 3.6},
+                segments: {type: 'int', default: 72}
+            },
+            init: function () {
+                var el = this.el;
+                var data = this.data;
+                var geometry = new THREE.RingGeometry(data.innerRadius, data.outerRadius, data.segments);
+
+                // Remap UV coordinates radially so the texture wraps concentrically
+                var pos = geometry.attributes.position;
+                var uv = geometry.attributes.uv;
+                for (var i = 0; i < pos.count; i++) {
+                    var x = pos.getX(i);
+                    var y = pos.getY(i);
+                    var dist = Math.sqrt(x * x + y * y);
+                    var u = (dist - data.innerRadius) / (data.outerRadius - data.innerRadius);
+                    uv.setXY(i, u, 0.5);
+                }
+                uv.needsUpdate = true;
+
+                var loader = new THREE.TextureLoader();
+                var tex = loader.load('texture/2k_saturn_ring_alpha.png');
+                var mat = new THREE.MeshStandardMaterial({
+                    map: tex,
+                    side: THREE.DoubleSide,
+                    transparent: true,
+                    roughness: 0.4
+                });
+
+                var mesh = new THREE.Mesh(geometry, mat);
+                el.setObject3D('mesh', mesh);
+            }
+        });
+    </script>
+</head>
+<body>
+
+    <!-- A-FRAME 3D SCENE -->
+    <a-scene background="color: #01020a">
+
+        <!-- ======================================================== -->
+        <!-- ASSET MANAGEMENT SYSTEM (<a-assets>)                     -->
+        <!-- Preloads all high-res textures from the texture/ folder  -->
+        <!-- ======================================================== -->
+        <a-assets timeout="10000">
+            <img id="tex-sun" src="texture/2k_sun.jpg">
+            <img id="tex-mercury" src="texture/2k_mercury.jpg">
+            <img id="tex-venus" src="texture/2k_venus_atmosphere.jpg">
+            <img id="tex-earth" src="texture/2k_earth_daymap.jpg">
+            <img id="tex-moon" src="texture/2k_moon.jpg">
+            <img id="tex-mars" src="texture/2k_mars.jpg">
+            <img id="tex-jupiter" src="texture/2k_jupiter.jpg">
+            <img id="tex-saturn" src="texture/2k_saturn.jpg">
+            <img id="tex-saturn-ring" src="texture/2k_saturn_ring_alpha.png">
+            <img id="tex-uranus" src="texture/2k_uranus.jpg">
+            <img id="tex-neptune" src="texture/2k_neptune.jpg">
+            <img id="tex-stars" src="texture/2k_stars_milky_way.jpg">
+        </a-assets>
+
+        <!-- 360-degree Space Starfield Sky -->
+        <a-sky src="#tex-stars" rotation="0 -90 0"></a-sky>
+
+        <!-- ======================================================== -->
+        <!-- LIGHTING                                                 -->
+        <!-- ======================================================== -->
+        <!-- Radiant Sunlight emitting outward from Sun origin -->
+        <a-light type="point" position="0 0 0" intensity="2.3" color="#fff8e7" distance="180" decay="1"></a-light>
+        <!-- Soft ambient space fill light for planet visibility -->
+        <a-light type="ambient" intensity="0.45" color="#5a7090"></a-light>
+
+        <!-- ======================================================== -->
+        <!-- FREE CAMERA                                              -->
+        <!-- Standard A-Frame camera with free look & flight controls -->
+        <!-- Initial position (18, 2, 44) perfectly frames Figure 1   -->
+        <!-- ======================================================== -->
+        <a-camera position="18 2 44" look-controls wasd-controls="fly: true; acceleration: 45"></a-camera>
+
+        <!-- ======================================================== -->
+        <!-- 1. THE SUN                                               -->
+        <!-- Positioned at origin (0, 0, 0) on the left side          -->
+        <!-- ======================================================== -->
+        <a-entity id="sun" position="0 0 0">
+            <!-- Glowing Sun Sphere with rotating solar surface -->
+            <a-sphere radius="4.2"
+                      material="src: #tex-sun; shader: flat; color: #ffffff"
+                      animation="property: rotation; to: 0 360 0; loop: true; dur: 30000; easing: linear">
+            </a-sphere>
+
+            <!-- Outer Solar Corona Glow Halos -->
+            <a-sphere radius="4.5" material="color: #ff6600; opacity: 0.28; transparent: true; shader: flat; side: back"></a-sphere>
+            <a-sphere radius="4.8" material="color: #ffaa00; opacity: 0.14; transparent: true; shader: flat; side: back"></a-sphere>
+
+            <!-- Label: SUN (centered below Sun as in Figure 1) -->
+            <a-entity position="0 -5.3 0" class="planet-label">
+                <a-text value="SUN" align="center" color="#ffffff" scale="2.4 2.4 2.4" font="kelsonsans" side="double"></a-text>
+            </a-entity>
+        </a-entity>
+
+
+        <!-- ======================================================== -->
+        <!-- CONCENTRIC ORBIT TRACKS (WHITE LINES)                    -->
+        <!-- Concentric circles centered at Sun origin (0, 0, 0)      -->
+        <!-- ======================================================== -->
+        <a-torus class="orbit-track" radius="7" radius-tubular="0.02" arc="360"
+                 material="color: #ffffff; opacity: 0.26; transparent: true; shader: flat"></a-torus>
+
+        <a-torus class="orbit-track" radius="10" radius-tubular="0.02" arc="360"
+                 material="color: #ffffff; opacity: 0.26; transparent: true; shader: flat"></a-torus>
+
+        <a-torus class="orbit-track" radius="13" radius-tubular="0.02" arc="360"
+                 material="color: #ffffff; opacity: 0.26; transparent: true; shader: flat"></a-torus>
+
+        <a-torus class="orbit-track" radius="16.5" radius-tubular="0.02" arc="360"
+                 material="color: #ffffff; opacity: 0.26; transparent: true; shader: flat"></a-torus>
+
+        <a-torus class="orbit-track" radius="21" radius-tubular="0.02" arc="360"
+                 material="color: #ffffff; opacity: 0.26; transparent: true; shader: flat"></a-torus>
+
+        <a-torus class="orbit-track" radius="26" radius-tubular="0.02" arc="360"
+                 material="color: #ffffff; opacity: 0.26; transparent: true; shader: flat"></a-torus>
+
+        <a-torus class="orbit-track" radius="30.5" radius-tubular="0.02" arc="360"
+                 material="color: #ffffff; opacity: 0.26; transparent: true; shader: flat"></a-torus>
+
+        <a-torus class="orbit-track" radius="36" radius-tubular="0.02" arc="360"
+                 material="color: #ffffff; opacity: 0.26; transparent: true; shader: flat"></a-torus>
+
+        <a-torus class="orbit-track" radius="40.5" radius-tubular="0.02" arc="360"
+                 material="color: #ffffff; opacity: 0.26; transparent: true; shader: flat"></a-torus>
+
+
+        <!-- ======================================================== -->
+        <!-- PLANETS IN ORDER (FROM INNER TO OUTER)                   -->
+        <!-- Initial positions and angles strictly match Figure 1:   -->
+        <!-- Mercury: R=7,   Angle = -30 deg                          -->
+        <!-- Venus:   R=10,  Angle = +38 deg                          -->
+        <!-- Earth:   R=13,  Angle = -12 deg (Moon at +50 deg)        -->
+        <!-- Mars:    R=16.5,Angle = -42 deg                          -->
+        <!-- Jupiter: R=21,  Angle = +14 deg                          -->
+        <!-- Saturn:  R=26,  Angle = +50 deg (with ring)              -->
+        <!-- Uranus:  R=30.5,Angle = -32 deg                          -->
+        <!-- Neptune: R=36,  Angle = +42 deg                          -->
+        <!-- Pluto:   R=40.5,Angle = +12 deg                          -->
+        <!-- ======================================================== -->
+
+        <!-- 1. MERCURY (Fastest orbit speed) -->
+        <a-entity id="mercury" revolve="radius: 7; speed: 0.45; startAngle: -30">
+            <!-- Mercury Sphere -->
+            <a-sphere radius="0.45"
+                      material="src: #tex-mercury; roughness: 0.8"
+                      animation="property: rotation; to: 0 360 0; loop: true; dur: 4000; easing: linear">
+            </a-sphere>
+            <!-- Label below Mercury -->
+            <a-entity position="0 -0.85 0" class="planet-label">
+                <a-text value="MERCURY" align="center" color="#ffffff" scale="1.1 1.1 1.1" font="kelsonsans" side="double"></a-text>
+            </a-entity>
+        </a-entity>
+
+        <!-- 2. VENUS -->
+        <a-entity id="venus" revolve="radius: 10; speed: 0.30; startAngle: 38">
+            <!-- Venus Sphere -->
+            <a-sphere radius="0.85"
+                      material="src: #tex-venus; roughness: 0.7"
+                      animation="property: rotation; to: 0 360 0; loop: true; dur: 6000; easing: linear">
+            </a-sphere>
+            <!-- Label above Venus -->
+            <a-entity position="0 1.25 0" class="planet-label">
+                <a-text value="VENUS" align="center" color="#ffffff" scale="1.2 1.2 1.2" font="kelsonsans" side="double"></a-text>
+            </a-entity>
+        </a-entity>
+
+        <!-- 3. EARTH & MOON SYSTEM -->
+        <a-entity id="earth" revolve="radius: 13; speed: 0.22; startAngle: -12">
+            <!-- Earth Sphere -->
+            <a-sphere radius="0.95"
+                      material="src: #tex-earth; roughness: 0.6"
+                      animation="property: rotation; to: 0 360 0; loop: true; dur: 5000; easing: linear">
+            </a-sphere>
+            <!-- Label below Earth -->
+            <a-entity position="0 -1.35 0" class="planet-label">
+                <a-text value="EARTH" align="center" color="#ffffff" scale="1.25 1.25 1.25" font="kelsonsans" side="double"></a-text>
+            </a-entity>
+
+            <!-- MOON: Revolving around Earth -->
+            <!-- Moon Orbit Track -->
+            <a-torus radius="1.7" radius-tubular="0.01" arc="360"
+                     material="color: #ffffff; opacity: 0.22; transparent: true; shader: flat"></a-torus>
+            <!-- Moon Revolving Entity -->
+            <a-entity id="moon" revolve="radius: 1.7; speed: 1.1; startAngle: 50">
+                <a-sphere radius="0.26"
+                          material="src: #tex-moon; roughness: 0.9"
+                          animation="property: rotation; to: 0 360 0; loop: true; dur: 3500; easing: linear">
+                </a-sphere>
+                <!-- Label above Moon -->
+                <a-entity position="0 0.5 0" class="planet-label">
+                    <a-text value="MOON" align="center" color="#ffffff" scale="0.9 0.9 0.9" font="kelsonsans" side="double"></a-text>
+                </a-entity>
+            </a-entity>
+        </a-entity>
+
+        <!-- 4. MARS -->
+        <a-entity id="mars" revolve="radius: 16.5; speed: 0.17; startAngle: -42">
+            <!-- Mars Sphere -->
+            <a-sphere radius="0.65"
+                      material="src: #tex-mars; roughness: 0.75"
+                      animation="property: rotation; to: 0 360 0; loop: true; dur: 5200; easing: linear">
+            </a-sphere>
+            <!-- Label below Mars -->
+            <a-entity position="0 -1.05 0" class="planet-label">
+                <a-text value="MARS" align="center" color="#ffffff" scale="1.15 1.15 1.15" font="kelsonsans" side="double"></a-text>
+            </a-entity>
+        </a-entity>
+
+        <!-- 5. JUPITER (Largest Planet) -->
+        <a-entity id="jupiter" revolve="radius: 21; speed: 0.12; startAngle: 14">
+            <!-- Jupiter Sphere -->
+            <a-sphere radius="2.0"
+                      material="src: #tex-jupiter; roughness: 0.65"
+                      animation="property: rotation; to: 0 360 0; loop: true; dur: 4200; easing: linear">
+            </a-sphere>
+            <!-- Label below Jupiter -->
+            <a-entity position="0 -2.55 0" class="planet-label">
+                <a-text value="JUPITER" align="center" color="#ffffff" scale="1.5 1.5 1.5" font="kelsonsans" side="double"></a-text>
+            </a-entity>
+        </a-entity>
+
+        <!-- 6. SATURN (With Characteristic Tilted Rings) -->
+        <a-entity id="saturn" revolve="radius: 26; speed: 0.09; startAngle: 50">
+            <!-- Saturn Body Sphere -->
+            <a-sphere radius="1.6"
+                      material="src: #tex-saturn; roughness: 0.7"
+                      animation="property: rotation; to: 0 360 0; loop: true; dur: 4500; easing: linear">
+            </a-sphere>
+            <!-- Saturn Ring (tilted 3D ring with custom radial alpha mapping) -->
+            <a-entity saturn-ring="innerRadius: 2.0; outerRadius: 3.5; segments: 72"
+                      rotation="68 25 0">
+            </a-entity>
+            <!-- Label below Saturn -->
+            <a-entity position="0 -2.25 0" class="planet-label">
+                <a-text value="SATURN" align="center" color="#ffffff" scale="1.4 1.4 1.4" font="kelsonsans" side="double"></a-text>
+            </a-entity>
+        </a-entity>
+
+        <!-- 7. URANUS -->
+        <a-entity id="uranus" revolve="radius: 30.5; speed: 0.065; startAngle: -32">
+            <!-- Uranus Sphere -->
+            <a-sphere radius="1.15"
+                      material="src: #tex-uranus; roughness: 0.6"
+                      animation="property: rotation; to: 0 360 0; loop: true; dur: 6500; easing: linear">
+            </a-sphere>
+            <!-- Label below Uranus -->
+            <a-entity position="0 -1.6 0" class="planet-label">
+                <a-text value="URANUS" align="center" color="#ffffff" scale="1.3 1.3 1.3" font="kelsonsans" side="double"></a-text>
+            </a-entity>
+        </a-entity>
+
+        <!-- 8. NEPTUNE -->
+        <a-entity id="neptune" revolve="radius: 36; speed: 0.05; startAngle: 42">
+            <!-- Neptune Sphere -->
+            <a-sphere radius="1.1"
+                      material="src: #tex-neptune; roughness: 0.6"
+                      animation="property: rotation; to: 0 360 0; loop: true; dur: 6800; easing: linear">
+            </a-sphere>
+            <!-- Label above Neptune -->
+            <a-entity position="0 1.6 0" class="planet-label">
+                <a-text value="NEPTUNE" align="center" color="#ffffff" scale="1.3 1.3 1.3" font="kelsonsans" side="double"></a-text>
+            </a-entity>
+        </a-entity>
+
+        <!-- 9. PLUTO (Outer Dwarf Planet) -->
+        <a-entity id="pluto" revolve="radius: 40.5; speed: 0.038; startAngle: 12">
+            <!-- Pluto Sphere with realistic tan/cream surface tint -->
+            <a-sphere radius="0.38"
+                      material="src: #tex-mercury; color: #d8c2a7; roughness: 0.85"
+                      animation="property: rotation; to: 0 360 0; loop: true; dur: 8000; easing: linear">
+            </a-sphere>
+            <!-- Label above Pluto -->
+            <a-entity position="0 0.8 0" class="planet-label">
+                <a-text value="PLUTO" align="center" color="#ffffff" scale="1.1 1.1 1.1" font="kelsonsans" side="double"></a-text>
+            </a-entity>
+        </a-entity>
+
+    </a-scene>
+
+</body>
+</html>
