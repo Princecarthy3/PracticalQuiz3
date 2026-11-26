@@ -58,30 +58,6 @@
         });
 
         /**
-         * Custom A-Frame Component: 'crisp-sky'
-         * Optimizes sky texture sampling by disabling distant mipmap blurring,
-         * ensuring the background space texture image remains crisp and clear.
-         */
-        AFRAME.registerComponent('crisp-sky', {
-            init: function () {
-                var el = this.el;
-                var applyCrisp = function () {
-                    var mesh = el.getObject3D('mesh');
-                    if (mesh && mesh.material && mesh.material.map) {
-                        var map = mesh.material.map;
-                        map.generateMipmaps = false;
-                        map.minFilter = THREE.LinearFilter;
-                        map.magFilter = THREE.LinearFilter;
-                        map.needsUpdate = true;
-                    }
-                };
-                el.addEventListener('materialtextureloaded', applyCrisp);
-                setTimeout(applyCrisp, 100);
-                setTimeout(applyCrisp, 500);
-            }
-        });
-
-        /**
          * Custom A-Frame Component: 'saturn-ring'
          * Custom-builds Saturn's ring geometry with radial UV coordinates,
          * perfectly mapping 2k_saturn_ring_alpha.png circularly around Saturn.
@@ -145,12 +121,11 @@
             <img id="tex-saturn-ring" src="texture/2k_saturn_ring_alpha.png">
             <img id="tex-uranus" src="texture/2k_uranus.jpg">
             <img id="tex-neptune" src="texture/2k_neptune.jpg">
-            <img id="tex-stars" src="texture/2k_stars.jpg">
-            <img id="tex-milkyway" src="texture/2k_stars_milky_way.jpg">
+            <img id="tex-stars" src="texture/2k_stars_milky_way.jpg">
         </a-assets>
 
-        <!-- Space Starfield Sky (Using texture/2k_stars.jpg with crisp filtering) -->
-        <a-sky src="#tex-stars" rotation="0 -90 0" material="shader: flat" crisp-sky></a-sky>
+        <!-- 360-degree Space Starfield Sky (Using original image) -->
+        <a-sky src="#tex-stars" rotation="0 -90 0"></a-sky>
 
         <!-- ======================================================== -->
         <!-- LIGHTING                                                 -->
@@ -161,11 +136,11 @@
         <a-light type="ambient" intensity="0.45" color="#5a7090"></a-light>
 
         <!-- ======================================================== -->
-        <!-- FREE CAMERA                                              -->
-        <!-- FOV 52 eliminates wide-angle distortion so orbits stay   -->
-        <!-- perfectly circular. Standard look and free flight WASD.  -->
+        <!-- FREE CAMERA (TILTED TO THE SIDE)                         -->
+        <!-- Starts tilted from the side to reveal full 3D depth.     -->
+        <!-- Standard mouse look and free WASD 3D flight controls.    -->
         <!-- ======================================================== -->
-        <a-camera position="18 2 48" fov="52" look-controls wasd-controls="fly: true; acceleration: 45"></a-camera>
+        <a-camera position="22 -8 40" rotation="14 -18 0" look-controls wasd-controls="fly: true; acceleration: 45"></a-camera>
 
         <!-- ======================================================== -->
         <!-- 1. THE SUN                                               -->
